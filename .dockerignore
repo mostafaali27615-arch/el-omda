@@ -1,0 +1,8 @@
+node_modules
+shots
+test
+.tmp*
+*.cmd
+*.log
+.git
+.vscode

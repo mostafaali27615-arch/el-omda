@@ -1,0 +1,14 @@
+# نشر اللعبة على Render (خطة مجانية) — ارفع الفولدر على GitHub وبعدين:
+# Dashboard → New → Blueprint → اختار الريبو، والملف ده هيتقرأ لوحده.
+services:
+  - type: web
+    name: el-omda
+    runtime: node
+    plan: free
+    buildCommand: echo "no dependencies to install"
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22

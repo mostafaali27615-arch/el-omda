@@ -1,0 +1,17 @@
+{
+  "name": "el-omda-party",
+  "version": "2.1.0",
+  "private": true,
+  "description": "لعبة فرق أونلاين بصوت وصورة: بدون كلام + أسئلة",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "online": "node online.js",
+    "test": "node test/smoke.js",
+    "test:call": "node test/call-test.js",
+    "shots": "node test/ui-shots.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
