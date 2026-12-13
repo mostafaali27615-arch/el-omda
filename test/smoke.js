@@ -16,6 +16,7 @@ const TRIVIA_BANK = require('../data/trivia');
 const SCRAMBLE_BANK = require('../data/scramble');
 
 const WS_URL = process.env.WS_URL || 'ws://127.0.0.1:3000/ws';
+const HTTP_BASE = WS_URL.replace(/^ws/, 'http').replace(/\/ws$/, '');
 
 let passed = 0;
 let failed = 0;
@@ -36,6 +37,15 @@ function section(title) {
 
 function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitUntil(fn, label, timeout = 15000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    if (await fn()) return true;
+    await delay(150);
+  }
+  throw new Error('مهلة انتظار: ' + label);
 }
 
 class Client extends EventEmitter {
@@ -97,13 +107,15 @@ class Client extends EventEmitter {
     }
   }
 
-  waitState(predicate, label, timeout = 6000) {
+  waitState(predicate, label, timeout) {
+    // TEST_TIMEOUT بيرفع كل المهل (مفيد لما نختبر على سيرفر بعيد)
+    const limit = Math.max(timeout || 6000, Number(process.env.TEST_TIMEOUT) || 0);
     if (this.state && predicate(this.state)) return Promise.resolve(this.state);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.off('state', handler);
         reject(new Error('مهلة انتظار الحالة: ' + (label || '')));
-      }, timeout);
+      }, limit);
       const handler = (state) => {
         if (predicate(state)) {
           clearTimeout(timer);
@@ -191,8 +203,18 @@ async function main() {
   section('٤) ضبط اللعبة والبدء');
   const wrongHost = p2;
   wrongHost.send({ type: 'game:start' });
-  await delay(250);
-  ok(wrongHost.errors.some((e) => e.includes('صاحب الغرفة')), 'غير صاحب الغرفة ما يقدرش يبدأ');
+  let blockedStart = false;
+  try {
+    await waitUntil(
+      () => wrongHost.errors.some((e) => e.includes('صاحب الغرفة')),
+      'رسالة منع البدء',
+      10000
+    );
+    blockedStart = true;
+  } catch (err) {
+    blockedStart = false;
+  }
+  ok(blockedStart, 'غير صاحب الغرفة ما يقدرش يبدأ');
 
   host.send({
     type: 'settings:update',
@@ -267,6 +289,17 @@ async function main() {
   ok(turn2.charades.turnNumber === 2, 'الدور اتغير للتاني بعد خروج ' + firstActorName);
   ok(turn2.charades.team === 'B', 'الفريق التاني بياخد الدور');
 
+  // نستنى كل اللاعبين يستلموا حالة الدور التاني (مهم على سيرفر بعيد)
+  await Promise.all(
+    remaining.map((c) =>
+      c.waitState(
+        (s) => s.phase === 'charades' && s.charades && s.charades.turnNumber === 2,
+        'الدور التاني عند ' + c.name,
+        20000
+      )
+    )
+  );
+
   const actor2 = remaining.find((c) => c.state.charades.youAreActor);
   ok(!!actor2, 'فيه لاعب من الفريق التاني بيمثل');
   ok(actor2 && actor2.state.charades.word !== null, 'اللاعب الجديد شايف كلمته');
@@ -280,7 +313,14 @@ async function main() {
   ok(results.results && results.results.scores.A === 1, 'النتيجة محفوظة صح');
   ok(results.results.winner === 'A', 'الفريق اللي نقّط هو اللي كسب');
   ok(results.results.charadesHistory.length === 2, 'سجل الأدوار فيه دورين');
-  ok(hostNow.state.you.isHost === true, 'الملكية انتقلت لآخر لاعب متصل');
+  let hostMoved = false;
+  try {
+    await hostNow.waitState((s) => s.you.isHost === true, 'انتقال ملكية الغرفة');
+    hostMoved = true;
+  } catch (err) {
+    hostMoved = false;
+  }
+  ok(hostMoved, 'الملكية انتقلت لآخر لاعب متصل');
 
   // -----------------------------------------------------------------
   section('٨) وضع الأسئلة');
@@ -348,11 +388,11 @@ async function main() {
 
   // -----------------------------------------------------------------
   section('٩) التحقق من الملفات والحالة');
-  const res = await fetch(WS_URL.replace('ws://', 'http://').replace('/ws', '/health'));
+  const res = await fetch(HTTP_BASE + '/health');
   const health = await res.json();
   ok(health.ok === true, 'سيرفر الصحة شغال (غرف: ' + health.rooms + ')');
 
-  const page = await fetch(WS_URL.replace('ws://', 'http://').replace('/ws', '/'));
+  const page = await fetch(HTTP_BASE + '/');
   const html = await page.text();
   ok(page.status === 200 && html.includes('العمدة'), 'الصفحة الرئيسية بتخدم');
 
