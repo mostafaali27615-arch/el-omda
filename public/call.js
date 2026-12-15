@@ -209,11 +209,17 @@ window.OmdaCall = (function () {
     document.body.classList.toggle('theater-open', theater && inCall);
 
     if (refs.sub) {
-      refs.sub.textContent = inCall
-        ? ''
-        : inCallCount > 0
-        ? inCallCount + ' في المكالمة'
-        : '';
+      if (inCallCount > 6) {
+        refs.sub.textContent = '⚠️ ' + inCallCount + ' في المكالمة — لو بطيء اقفلوا الكاميرا';
+        refs.sub.classList.add('warn');
+      } else {
+        refs.sub.classList.remove('warn');
+        refs.sub.textContent = inCall
+          ? ''
+          : inCallCount > 0
+          ? inCallCount + ' في المكالمة'
+          : '';
+      }
     }
     if (refs.mic) refs.mic.classList.toggle('off', !media.audio);
     if (refs.cam) refs.cam.classList.toggle('off', !media.video);

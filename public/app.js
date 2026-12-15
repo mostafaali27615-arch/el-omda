@@ -538,7 +538,7 @@
         '<div class="small muted center">' +
         (isTwenty
           ? '🤫 إنت اللي عارف — جاوب أسئلتهم بـ «آه» أو «لأ» بس'
-          : '🎭 مثل بس — ممنوع الكلام والكتابة') +
+          : '🎭 مثل بس — ممنوع الكلام والكتابة • الكاميرا هي الشاشة') +
         '</div>' +
         '<div class="big-actions">' +
         '<button class="btn btn-green btn-block" data-action="correct">✅ خمّنوها</button>' +
@@ -557,7 +557,7 @@
         '<div class="small muted" style="margin-top:6px">' +
         (isTwenty
           ? 'اسألوه أسئلة إجابتها «آه» أو «لأ» بس — وكل مرة تقربوا من الإجابة'
-          : 'خمّنوا بصوت عالي — أول واحد يخمن صح يكسب النقطة') +
+          : 'خمّنوا بصوت عالي — بصّوا على كاميرا اللي بيمثل') +
         '</div>' +
         '</div>' +
         cardTimerRow(c) +

@@ -952,6 +952,11 @@ input.field::placeholder {
   color: var(--gold);
 }
 
+.dock-sub.warn {
+  color: #ffb35c;
+  font-size: 11px;
+}
+
 .dock-actions {
   display: flex;
   gap: 6px;
