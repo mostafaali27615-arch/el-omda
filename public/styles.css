@@ -586,6 +586,66 @@ input.field::placeholder {
   font-weight: 800;
 }
 
+/* ---------- اختيار الفئات ---------- */
+
+.cat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: start;
+}
+
+.cat-toggle .cat-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.cat-toggle.on {
+  border-color: rgba(242, 201, 125, 0.65);
+  background: rgba(242, 201, 125, 0.12);
+  color: var(--gold);
+}
+
+.cat-chip.big-cat,
+.cat.big-cat {
+  font-size: 15px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-weight: 800;
+  background: rgba(242, 201, 125, 0.12);
+  border: 1px solid rgba(242, 201, 125, 0.45);
+  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.word-hint {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #c3cfe3;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
 /* ---------- معكوسة ---------- */
 
 .scramble-card {

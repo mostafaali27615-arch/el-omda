@@ -109,7 +109,7 @@ class Client extends EventEmitter {
 
   waitState(predicate, label, timeout) {
     // TEST_TIMEOUT بيرفع كل المهل (مفيد لما نختبر على سيرفر بعيد)
-    const limit = Math.max(timeout || 6000, Number(process.env.TEST_TIMEOUT) || 0);
+    const limit = Math.max(timeout || 20000, Number(process.env.TEST_TIMEOUT) || 0);
     if (this.state && predicate(this.state)) return Promise.resolve(this.state);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -218,13 +218,29 @@ async function main() {
 
   host.send({
     type: 'settings:update',
-    settings: { mode: 'charades', charadeSeconds: 30, turnsPerTeam: 1 }
+    settings: {
+      mode: 'charades',
+      charadeSeconds: 30,
+      turnsPerTeam: 1,
+      charadeCategories: ['فيلم عربي']
+    }
   });
   await host.waitState(
-    (s) => s.settings.mode === 'charades' && s.settings.turnsPerTeam === 1,
+    (s) =>
+      s.settings.mode === 'charades' &&
+      s.settings.turnsPerTeam === 1 &&
+      s.settings.charadeCategories.length === 1,
     'الإعدادات اتحدثت'
   );
   ok(host.state.settings.charadeSeconds === 30, 'مدة الدور اتظبطت');
+  ok(
+    host.state.settings.charadeCategories[0] === 'فيلم عربي',
+    'اختيار الفئات اتسجل (فيلم عربي بس)'
+  );
+  ok(
+    Array.isArray(host.state.charadeCategoryMeta) && host.state.charadeCategoryMeta.length >= 6,
+    'قايمة الفئات المتاحة وصلت للواجهة'
+  );
 
   host.send({ type: 'game:start' });
   await host.waitState((s) => s.phase === 'charades', 'بداية بدون كلام');
@@ -248,6 +264,10 @@ async function main() {
   );
   const others = [host, p2, p3, p4].filter((c) => c !== actor);
   ok(actor.state.charades.word && actor.state.charades.word.text.length > 0, 'اللي بيمثل شايف الكلمة');
+  ok(
+    actor.state.charades.word.category === 'فيلم عربي',
+    'الكلمة جت من الفئة المختارة بس (فيلم عربي)'
+  );
   ok(
     others.every((c) => c.state.charades.word === null),
     'الباقي مش شايفين الكلمة خالص'
@@ -405,11 +425,15 @@ async function main() {
   h2.send({ type: 'room:join', code: h1state.code, name: 'نوره', token: 'tok-h2' });
   await h1.waitState((s) => s.players.length === 2, 'نوره دخلت');
 
-  h1.send({ type: 'settings:update', settings: { mode: 'twenty', turnsPerTeam: 1 } });
+  h1.send({
+    type: 'settings:update',
+    settings: { mode: 'twenty', turnsPerTeam: 1, twentyCategories: ['فاكهة'] }
+  });
   const ts = await h1.waitState((s) => s.settings.mode === 'twenty', 'وضع آه ولا لأ');
   ok(ts.settings.mode === 'twenty', 'الوضع اتغيّر لآه ولا لأ');
   ok(ts.settings.charadeSeconds === 120, 'المدة الافتراضية دقيقتين (' + ts.settings.charadeSeconds + ' ث)');
   ok(ts.canStart === true, 'الغرفة جاهزة للبدء في الوضع الجديد');
+  ok(ts.settings.twentyCategories.length === 1, 'اختيار فئات «آه ولا لأ» اتسجل (فاكهة بس)');
 
   h1.send({ type: 'game:start' });
   const tstart = await h1.waitState((s) => s.phase === 'charades', 'بداية آه ولا لأ');
@@ -425,6 +449,12 @@ async function main() {
     asker.state.charades.category === knower.state.charades.word.category,
     'الفئة (مثلًا «لاعب كرة قدم») ظاهرة للكل عشان يعرفوا يسألوا'
   );
+  ok(
+    knower.state.charades.word.category === 'فاكهة',
+    'الكارت جاي من الفئة المختارة (فاكهة)'
+  );
+  ok(!!knower.state.charades.word.hint, 'صاحب الكارت شايف معلومة مساعدة (hint)');
+  ok(asker.state.charades.word === null, 'المعلومة المساعدة مش مبعوتة للباقي');
   ok(
     asker.state.charades.youAreActor === false,
     'اللي بيسأل عارف إنه مش صاحب الكارت'

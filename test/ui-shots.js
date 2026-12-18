@@ -65,6 +65,10 @@ async function main() {
     await host.waitForSelector('.team .player-chip', 'لوبي فيه أربعة');
     await sleep(600);
     await host.shot('02-lobby');
+    await host.eval('window.scrollTo(0, document.body.scrollHeight)');
+    await sleep(300);
+    await host.shot('20-lobby-categories');
+    await host.eval('window.scrollTo(0, 0)');
     await p2.shot('03-lobby-guest');
 
     console.log('٤) بدء وضع بدون كلام');

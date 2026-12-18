@@ -28,6 +28,7 @@ window.OmdaCall = (function () {
   var theater = false;
   var built = false;
   var refs = {};
+  var pendingSignals = [];
 
   // ---------------------------------------------------------------- أدوات
 
@@ -66,6 +67,7 @@ window.OmdaCall = (function () {
       '<div class="dock-title">🎥 <strong>المكالمة</strong> <span class="dock-sub" data-ref="sub"></span></div>' +
       '<div class="dock-actions">' +
       '<button class="dock-btn" data-call="theater" title="تكبير المكالمة">⤢</button>' +
+      '<button class="dock-btn" data-call="reconnect" title="إعادة توصيل الكاميرات">🔄</button>' +
       '<button class="dock-btn" data-call="mic" title="المايك">🎤</button>' +
       '<button class="dock-btn" data-call="cam" title="الكاميرا">📷</button>' +
       '<button class="dock-btn danger" data-call="leave" title="خروج من المكالمة">📴</button>' +
@@ -93,10 +95,17 @@ window.OmdaCall = (function () {
         else if (action === 'mic') setAudio(!media.audio);
         else if (action === 'cam') setVideo(!media.video);
         else if (action === 'theater') toggleTheater();
+        else if (action === 'reconnect') reconnectAll();
         return;
       }
       var tile = event.target.closest('.tile');
-      if (tile) toggleTheater();
+      if (tile) {
+        if (tile.classList.contains('blocked') || tile.classList.contains('needs-unmute')) {
+          resumeVideos();
+          return;
+        }
+        toggleTheater();
+      }
     });
   }
 
@@ -141,17 +150,53 @@ window.OmdaCall = (function () {
     return el;
   }
 
+  function playVideo(el, video) {
+    if (!video) return;
+    var attempt = video.play();
+    if (!attempt || !attempt.then) return;
+    attempt
+      .then(function () {
+        el.classList.remove('blocked');
+      })
+      .catch(function () {
+        // المتصفح رافض التشغيل التلقائي — نجرب صامت عشان الصورة تبان على الأقل
+        el.classList.add('blocked');
+        if (!video.muted) {
+          video.muted = true;
+          el.classList.add('needs-unmute');
+          var again = video.play();
+          if (again && again.catch) {
+            again.catch(function () {
+              /* ignore */
+            });
+          }
+        }
+      });
+  }
+
   function setTileStream(id, stream) {
     var el = refs.tiles && refs.tiles.querySelector('.tile[data-id="' + id + '"]');
     if (!el) return;
     var video = el.querySelector('video');
-    if (!video || video.srcObject === stream) return;
-    video.srcObject = stream;
-    var p = video.play();
-    if (p && p.catch) {
-      p.catch(function () {
-        el.classList.add('blocked');
-      });
+    if (!video) return;
+    if (video.srcObject !== stream) video.srcObject = stream;
+    if (video.paused) playVideo(el, video);
+  }
+
+  // لمّا المستخدم يدوس على أي مكان (أو يرجع من الخلفية) نشغّل الكاميرات اللي المتصفح قفلها
+  function resumeVideos() {
+    if (!refs.tiles) return;
+    var tiles = refs.tiles.querySelectorAll('.tile');
+    for (var i = 0; i < tiles.length; i++) {
+      var el = tiles[i];
+      var video = el.querySelector('video');
+      if (!video) continue;
+      var isLocal = el.getAttribute('data-id') === myId;
+      if (!isLocal && el.classList.contains('needs-unmute')) {
+        video.muted = false;
+        el.classList.remove('needs-unmute');
+      }
+      if (video.paused) playVideo(el, video);
     }
   }
 
@@ -259,6 +304,7 @@ window.OmdaCall = (function () {
         attachLocal();
         if (state && state.you.inCall) {
           syncPeers();
+          flushSignals();
           render();
         }
       })
@@ -377,6 +423,8 @@ window.OmdaCall = (function () {
       stream: new MediaStream(),
       makingOffer: false,
       ignoreOffer: false,
+      createdAt: Date.now(),
+      lastRenegotiateAt: 0,
       polite: String(myId) > String(id)
     };
 
@@ -419,6 +467,7 @@ window.OmdaCall = (function () {
       if (pc.connectionState === 'failed') {
         try {
           pc.restartIce();
+          renegotiate(entry);
         } catch (err) {
           /* ignore */
         }
@@ -429,6 +478,35 @@ window.OmdaCall = (function () {
     var player = playersById()[id];
     tileFor(id, player ? player.name : '', false);
     return entry;
+  }
+
+  function renegotiate(entry) {
+    var pc = entry.pc;
+    if (!pc || pc.signalingState === 'closed') return;
+    if (Date.now() - entry.lastRenegotiateAt < 6000) return;
+    entry.lastRenegotiateAt = Date.now();
+    pc.createOffer({ iceRestart: true })
+      .then(function (offer) {
+        return pc.setLocalDescription(offer);
+      })
+      .then(function () {
+        sendSignal(entry.id, { description: pc.localDescription });
+      })
+      .catch(function () {
+        /* ignore */
+      });
+  }
+
+  function reconnectAll() {
+    peers.forEach(function (entry) {
+      try {
+        entry.pc.restartIce();
+      } catch (err) {
+        /* ignore */
+      }
+      renegotiate(entry);
+    });
+    toastFn('بنعيد توصيل الكاميرات...');
   }
 
   function closePeer(id) {
@@ -462,9 +540,25 @@ window.OmdaCall = (function () {
     });
   }
 
+  function flushSignals() {
+    if (!inCall || !localStream || pendingSignals.length === 0) return;
+    var list = pendingSignals.splice(0);
+    list.forEach(function (item) {
+      handleSignal(item.from, item.data);
+    });
+  }
+
   async function onSignal(from, data) {
-    if (!inCall || !localStream) return;
     if (!data) return;
+    if (!inCall || !localStream) {
+      pendingSignals.push({ from: from, data: data });
+      if (pendingSignals.length > 300) pendingSignals.shift();
+      return;
+    }
+    await handleSignal(from, data);
+  }
+
+  async function handleSignal(from, data) {
     var entry = peers.get(from) || createPeer(from);
     var pc = entry.pc;
 
@@ -524,12 +618,16 @@ window.OmdaCall = (function () {
       endCallLocal();
     }
 
-    if (inCall && localStream) syncPeers();
+    if (inCall && localStream) {
+      syncPeers();
+      flushSignals();
+    }
     render();
   }
 
   function reset() {
     state = null;
+    pendingSignals = [];
     if (built && dockEl) {
       dockEl.hidden = true;
       dockEl.classList.remove('theater', 'in-call');
@@ -545,6 +643,21 @@ window.OmdaCall = (function () {
     media.audio = true;
     media.video = true;
     if (dockEl) dockEl.hidden = true;
+    if (typeof setInterval === 'function') {
+      // فحص دوري: لو الاتصال "متصل" بس مفيش فيديو وصل، نعيد التفاوض
+      setInterval(function () {
+        if (!inCall || !localStream) return;
+        peers.forEach(function (entry) {
+          if (
+            entry.pc.connectionState === 'connected' &&
+            entry.stream.getVideoTracks().length === 0 &&
+            Date.now() - entry.createdAt > 6000
+          ) {
+            renegotiate(entry);
+          }
+        });
+      }, 5000);
+    }
   }
 
   function debug() {
@@ -573,6 +686,8 @@ window.OmdaCall = (function () {
     reset: reset,
     join: joinCall,
     leave: leave,
+    resume: resumeVideos,
+    reconnect: reconnectAll,
     debug: debug
   };
 })();

@@ -26,6 +26,8 @@
   var ws = null;
   var reconnectTimer = null;
   var retry = 0;
+  var lastPong = 0;
+  var pingTimer = null;
 
   // ------------------------------------------------------------------
   // أدوات
@@ -105,16 +107,20 @@
 
   function connect() {
     if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+    var socket;
     try {
-      ws = new WebSocket(wsUrl());
+      socket = new WebSocket(wsUrl());
+      ws = socket;
     } catch (err) {
       scheduleReconnect();
       return;
     }
 
-    ws.onopen = function () {
+    socket.onopen = function () {
+      if (ws !== socket) return;
       store.connected = true;
       retry = 0;
+      lastPong = Date.now();
       updateBanner();
 
       var savedCode = sessionStorage.getItem(SS_CODE);
@@ -130,23 +136,29 @@
       }
     };
 
-    ws.onmessage = function (event) {
+    socket.onmessage = function (event) {
+      if (ws !== socket) return;
       var msg;
       try {
         msg = JSON.parse(event.data);
       } catch (err) {
         return;
       }
+      if (msg.type === 'pong') {
+        lastPong = Date.now();
+        return;
+      }
       handleMessage(msg);
     };
 
-    ws.onclose = function () {
+    socket.onclose = function () {
+      if (ws !== socket) return;
       store.connected = false;
       updateBanner();
       scheduleReconnect();
     };
 
-    ws.onerror = function () {
+    socket.onerror = function () {
       /* onclose بيكفي */
     };
   }
@@ -185,6 +197,10 @@
         sessionStorage.removeItem(SS_CODE);
         render();
         if (window.OmdaCall) window.OmdaCall.reset();
+        break;
+
+      case 'pong':
+        lastPong = Date.now();
         break;
 
       default:
@@ -332,6 +348,58 @@
     );
   }
 
+  function catIconFor(meta, key) {
+    for (var i = 0; i < (meta || []).length; i++) {
+      if (meta[i].key === key) return meta[i].icon;
+    }
+    return '🏷️';
+  }
+
+  function catLabelFor(meta, key) {
+    for (var i = 0; i < (meta || []).length; i++) {
+      if (meta[i].key === key) return meta[i].label;
+    }
+    return key;
+  }
+
+  function categoryPicker(meta, selected, settingsKey, title) {
+    var set = {};
+    (selected || []).forEach(function (k) {
+      set[k] = true;
+    });
+    var list = meta || [];
+    return (
+      '<div class="cat-picker">' +
+      '<div class="setting-row" style="margin-top:14px">' +
+      '<span class="label">' + title + '</span>' +
+      '<span class="small muted">' +
+      (selected ? selected.length : list.length) +
+      ' من ' +
+      list.length +
+      '</span></div>' +
+      '<div class="cat-grid">' +
+      list
+        .map(function (c) {
+          var on = !!set[c.key];
+          return (
+            '<button class="cat-toggle' +
+            (on ? ' on' : '') +
+            '" data-action="toggle-category" data-key="' +
+            settingsKey +
+            '" data-cat="' +
+            esc(c.key) +
+            '"><span class="cat-icon">' +
+            c.icon +
+            '</span><span>' +
+            esc(c.label) +
+            '</span></button>'
+          );
+        })
+        .join('') +
+      '</div></div>'
+    );
+  }
+
   function renderLobby(state) {
     var isHost = state.you.isHost;
     var a = state.players.filter(function (p) {
@@ -404,11 +472,29 @@
             seg('أدوار لكل فريق', 'turnsPerTeam', [1, 2, 3, 4], s.turnsPerTeam, '') +
             scrambleOpts;
 
+      var categoryOpts = '';
+      if (s.mode === 'charades') {
+        categoryOpts = categoryPicker(
+          state.charadeCategoryMeta,
+          s.charadeCategories,
+          'charadeCategories',
+          '🎯 الفئات اللي تلعب فيها'
+        );
+      } else if (s.mode === 'twenty') {
+        categoryOpts = categoryPicker(
+          state.twentyCategoryMeta,
+          s.twentyCategories,
+          'twentyCategories',
+          '🎯 الفئات اللي تلعب فيها'
+        );
+      }
+
       settingsHtml =
         '<div class="card">' +
         '<div class="row between"><strong>إعدادات اللعبة</strong><span class="chip">لصاحب الغرفة</span></div>' +
         modeCards +
         options +
+        categoryOpts +
         '</div>';
     } else {
       settingsHtml =
@@ -421,6 +507,22 @@
           ? 'مدة الدور ' + s.charadeSeconds + ' ثانية • ' + s.turnsPerTeam + ' أدوار لكل فريق' +
             (s.cardSeconds > 0 ? ' • عداد ' + s.cardSeconds + 'ث لكل كلمة' : '')
           : s.triviaQuestions + ' سؤال • ' + s.triviaSeconds + ' ثانية للسؤال') +
+        (s.mode === 'charades' && s.charadeCategories
+          ? '<br />الفئات: ' +
+            s.charadeCategories
+              .map(function (k) {
+                return catIconFor(state.charadeCategoryMeta, k) + ' ' + esc(catLabelFor(state.charadeCategoryMeta, k));
+              })
+              .join(' • ')
+          : '') +
+        (s.mode === 'twenty' && s.twentyCategories
+          ? '<br />الفئات: ' +
+            s.twentyCategories
+              .map(function (k) {
+                return catIconFor(state.twentyCategoryMeta, k) + ' ' + esc(catLabelFor(state.twentyCategoryMeta, k));
+              })
+              .join(' • ')
+          : '') +
         '</div></div>';
     }
 
@@ -528,10 +630,17 @@
 
     var body;
     if (c.youAreActor && c.word) {
+      var wordCatIcon = isTwenty ? catIconFor(state.twentyCategoryMeta, c.word.category) : '';
       body =
         '<div class="word-card">' +
-        '<div class="cat">' + esc(c.word.category) + '</div>' +
+        '<div class="cat' + (isTwenty ? ' big-cat' : '') + '">' +
+        (isTwenty ? wordCatIcon + ' ' : '') +
+        esc(isTwenty ? catLabelFor(state.twentyCategoryMeta, c.word.category) : c.word.category) +
+        '</div>' +
         '<div class="word">' + esc(c.word.text) + '</div>' +
+        (isTwenty && c.word.hint
+          ? '<div class="word-hint">💡 ' + esc(c.word.hint) + '</div>'
+          : '') +
         '</div>' +
         cardTimerRow(c) +
         '<div class="center"><span class="pill">عدّت في الدور ده: ' + c.solvedThisTurn + '</span></div>' +
@@ -547,12 +656,18 @@
         '>⏭️ تخطي (' + c.skipsLeft + ')</button>' +
         '</div>';
     } else {
+      var catBadge = '';
+      if (c.category) {
+        catBadge =
+          '<div class="cat-chip big-cat">' +
+          (isTwenty ? catIconFor(state.twentyCategoryMeta, c.category) + ' ' : '') +
+          esc(isTwenty ? catLabelFor(state.twentyCategoryMeta, c.category) : c.category) +
+          '</div>';
+      }
       body =
         '<div class="blind-card">' +
         '<div class="q">؟؟؟</div>' +
-        (c.category
-          ? '<div class="cat-chip">' + esc(c.category) + '</div>'
-          : '') +
+        catBadge +
         '<div class="actor-name">' + esc(c.actorName) + ' ' + roleVerb + '</div>' +
         '<div class="small muted" style="margin-top:6px">' +
         (isTwenty
@@ -1007,6 +1122,24 @@
         break;
       }
 
+      case 'toggle-category': {
+        if (!state) return;
+        var keyCat = el.getAttribute('data-key');
+        var catName = el.getAttribute('data-cat');
+        var current = (state.settings[keyCat] || []).slice();
+        var at = current.indexOf(catName);
+        if (at === -1) current.push(catName);
+        else current.splice(at, 1);
+        if (current.length === 0) {
+          toast('لازم تختار فئة واحدة على الأقل');
+          return;
+        }
+        var catPatch = {};
+        catPatch[keyCat] = current;
+        send({ type: 'settings:update', settings: catPatch });
+        break;
+      }
+
       case 'start':
         send({ type: 'game:start' });
         break;
@@ -1098,6 +1231,54 @@
       dock: document.getElementById('callDock')
     });
   }
+
+  // ---------------------------------------------------------------- الاستعادة بعد الخلفية
+  // لما الموبايل الشاشة بتقفل أو المستخدم بيروح لتطبيق تاني، المتصفح ممكن يقتل الاتصال.
+  // هنا بنشيك على الاتصال ونرجّعه أول ما المستخدم يرجع.
+
+  function pingTick() {
+    if (!ws || ws.readyState !== 1) return;
+    if (lastPong && Date.now() - lastPong > 45000) {
+      // الاتصال "مفتوح" شكليًا لكن ميت — نقفله ونجدد
+      try {
+        ws.close();
+      } catch (err) {
+        /* ignore */
+      }
+      return;
+    }
+    ws.send(JSON.stringify({ type: 'ping' }));
+  }
+
+  pingTimer = setInterval(pingTick, 15000);
+
+  function onResume() {
+    if (document.visibilityState === 'hidden') return;
+    if (!ws || ws.readyState > 1 || (lastPong && Date.now() - lastPong > 35000)) {
+      try {
+        if (ws) ws.close();
+      } catch (err) {
+        /* ignore */
+      }
+      lastPong = 0;
+      connect();
+    } else if (store.state) {
+      // الاتصال شغال — نطلب الحالة من جديد عشان أي حاجة فاتتنا والعدّادات تتظبط
+      try {
+        ws.send(JSON.stringify({ type: 'sync' }));
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    if (window.OmdaCall && window.OmdaCall.resume) window.OmdaCall.resume();
+  }
+
+  document.addEventListener('visibilitychange', onResume);
+  window.addEventListener('pageshow', onResume);
+  window.addEventListener('online', function () {
+    lastPong = 0;
+    connect();
+  });
 
   // ابدأ
   render();
