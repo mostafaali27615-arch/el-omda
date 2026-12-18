@@ -20,6 +20,7 @@
     codeInput: '',
     rejoinAttempt: false,
     scramble: null,
+    rules: null,
     toastTimer: null
   };
 
@@ -79,6 +80,111 @@
     if (mode === 'twenty') return '🤔 آه ولا لأ';
     if (mode === 'trivia') return '🧠 أسئلة';
     return '🎭 بدون كلام';
+  }
+
+  // ------------------------------------------------------------------
+  // إرشادات اللعب
+  // ------------------------------------------------------------------
+
+  var RULE_TABS = [
+    { key: 'charades', label: '🎭 بدون كلام' },
+    { key: 'twenty', label: '🤔 آه ولا لأ' },
+    { key: 'scramble', label: '🔀 معكوسة' },
+    { key: 'trivia', label: '🧠 أسئلة' }
+  ];
+
+  function rulesContent(mode) {
+    if (mode === 'twenty') {
+      return (
+        '<h4>🎯 الهدف</h4>' +
+        '<p>فريقك يخمن الكارت اللي شايفه صاحب الكارت — بأسئلة إجابتها «آه» أو «لأ» بس.</p>' +
+        '<h4>إزاي تلعب</h4>' +
+        '<ul>' +
+        '<li>صاحب الكارت بيشوف <strong>الاسم + الفئة + معلومة مساعدة</strong>.</li>' +
+        '<li>الفريق كله بيشوف <strong>الفئة</strong> بس (زي «لاعب كورة» أو «فاكهة»).</li>' +
+        '<li>اسألوه أسئلة من نوع آه/لأ: «هو بيلعب في الدوري الإنجليزي؟» «هو مصري؟» «هو فاكهة صيفية؟»</li>' +
+        '<li>صاحب الكارت يجاوب «آه» أو «لأ» بس — من غير تلميحات.</li>' +
+        '<li>أول ما حد يخمن صح، صاحب الكارت يدوس <strong>✅ خمّنوها</strong> → نقطة + كارت جديد فورًا.</li>' +
+        '</ul>' +
+        '<h4>الإعدادات</h4>' +
+        '<p>المدة الافتراضية دقيقتين (أو ٣٠–١٢٠ ث) • ٣ تخطي في الدور • <strong>اختيار الفئات</strong>: لاعب كورة، شخصية مشهورة، حيوان، فاكهة، أكل، حاجة في البيت، مكان، مهنة.</p>' +
+        '<div class="rules-tip">💡 كل ما تسألوا أسئلة أذكى، تقربوا أسرع. «هل هو من أوروبا؟» أحسن من «هل هو صلاح؟»</div>'
+      );
+    }
+    if (mode === 'scramble') {
+      return (
+        '<h4>🎯 الهدف</h4>' +
+        '<p>الفريق كله يشوف الحروف المبعوترة ويطلع الكلمة الأصلية.</p>' +
+        '<h4>إزاي تلعب</h4>' +
+        '<ul>' +
+        '<li>الفريق صاحب الدور بس هو اللي شايف الحروف — الفريق التاني مش شايف حاجة.</li>' +
+        '<li>الحروف <strong>مخلوطة</strong> (أصعب) أو <strong>معكوسة بالترتيب</strong> — حسب إعداد الغرفة.</li>' +
+        '<li>اكتبوا الإجابة في الخانة (إعداد «بالكتابة»)، أو قولوها بصوت عالي وأي حد في الفريق يدوس <strong>✅ قالوها صح</strong> (إعداد «بالكلام»).</li>' +
+        '<li>صح → نقطة + كلمة جديدة فورًا. غلط → جرّبوا تاني.</li>' +
+        '<li>٣ تخطي في الدور، والتخطي بيكشف الإجابة في السجل.</li>' +
+        '</ul>' +
+        '<p>فوق فيه تلميح دايمًا: <strong>عدد الكلمات وعدد الحروف</strong>.</p>' +
+        '<div class="rules-tip">💡 الجمل الطويلة (زي «الولايات المتحدة الأمريكية») بتتفك أحسن لو قسمتوها كلمات كلمات.</div>'
+      );
+    }
+    if (mode === 'trivia') {
+      return (
+        '<h4>🎯 الهدف</h4>' +
+        '<p>فريقك يجيب نقاط أكتر من الأسئلة.</p>' +
+        '<h4>إزاي تلعب</h4>' +
+        '<ul>' +
+        '<li>سؤال بأربع اختيارات بيظهر للكل في نفس الوقت.</li>' +
+        '<li><strong>أول واحد</strong> يدوس على إجابة صح بياخد النقطة لفريقه والسؤال يتقفل.</li>' +
+        '<li>اللي يجاوب غلط يتقفل من السؤال ده بس (من غير خصم).</li>' +
+        '<li>لو الوقت خلص: الإجابة الصح بتظهر ومحدش بياخد نقطة.</li>' +
+        '</ul>' +
+        '<h4>الإعدادات</h4>' +
+        '<p>عدد الأسئلة (٥–١٥) • مدة السؤال (١٠–٣٠ ث) • الفئات: رياضة، معلومات عامة، فن وسينما، جغرافيا، علوم، دين.</p>' +
+        '<div class="rules-tip">💡 الاتفاق مع فريقك قبل ما تدوس: مين بيجاوب الأول في الأسئلة السريعة؟</div>'
+      );
+    }
+    return (
+      '<h4>🎯 الهدف</h4>' +
+      '<p>فريقك يخمن الكلمة اللي بتشوفها إنت — <strong>من غير ما تتكلم</strong>.</p>' +
+      '<h4>إزاي تلعب</h4>' +
+      '<ul>' +
+      '<li>الأدوار بالتبادل بين الفريق الأحمر والأزرق.</li>' +
+      '<li>في دوركم لاعب واحد بس بيشوف الكلمة، والباقي مش شايفين حاجة.</li>' +
+      '<li>مثّل الكلمة بإيديك ووشك وجسمك — ممنوع الكلام والكتابة والإشارة للحروف.</li>' +
+      '<li>لما حد يخمن صح، اللي بيمثل يدوس <strong>✅ خمّنوها</strong> → نقطة + كلمة جديدة فورًا.</li>' +
+      '<li>٣ تخطي في الدور.</li>' +
+      '</ul>' +
+      '<h4>الإعدادات</h4>' +
+      '<p>مدة الدور (٣٠–١٢٠ ث) • عداد سريع لكل كلمة (اختياري) • عدد الأدوار لكل فريق • <strong>اختيار الفئات</strong>: فيلم عربي/أجنبي، مسلسل عربي/أجنبي، مسرحية عربية/أجنبية، شخصية.</p>' +
+      '<div class="rules-tip">💡 الكاميرا هي الشاشة: اللي بيمثل لازم كاميرته مفتوحة، والباقي يقدر يقفلوا كاميراتهم ويخمنوا بالصوت.</div>'
+    );
+  }
+
+  function renderRules(mode) {
+    var active = 'charades';
+    RULE_TABS.forEach(function (t) {
+      if (t.key === mode) active = t.key;
+    });
+    var tabs = RULE_TABS.map(function (t) {
+      return (
+        '<button class="modal-tab' +
+        (t.key === active ? ' on' : '') +
+        '" data-action="rules-tab" data-mode="' +
+        t.key +
+        '">' +
+        t.label +
+        '</button>'
+      );
+    }).join('');
+    return (
+      '<div class="modal-backdrop" data-action="rules-close">' +
+      '<div class="modal-sheet" role="dialog" aria-modal="true" aria-label="إرشادات اللعب">' +
+      '<div class="modal-head"><strong>📖 إرشادات اللعب</strong>' +
+      '<button class="modal-close" data-action="rules-close" aria-label="قفل">✕</button></div>' +
+      '<div class="modal-tabs">' + tabs + '</div>' +
+      '<div class="rules-body">' + rulesContent(active) + '</div>' +
+      '</div></div>'
+    );
   }
 
   // ------------------------------------------------------------------
@@ -241,6 +347,8 @@
       '</div>' +
       '<div class="small muted" style="margin-top:10px">الكود ٤ حروف — بتلاقيه عند صاحب الغرفة</div>' +
       '</div>' +
+
+      '<button class="btn btn-ghost btn-block" data-action="rules" data-mode="charades">📖 إرشادات اللعب — إزاي نلعب؟</button>' +
 
       '<div class="footer-note">' +
       'اللعبة أونلاين: كل واحد على موبايله، والصوت والصورة جوه اللعبة نفسها 🎥<br />' +
@@ -418,15 +526,19 @@
       var modeCards =
         '<div class="mode-picker">' +
         '<div class="mode-card ' + (s.mode === 'charades' ? 'on' : '') + '" data-action="mode" data-mode="charades">' +
+        '<button class="mode-help" data-action="rules" data-mode="charades" title="إرشادات الوضع">؟</button>' +
         '<span class="emoji">🎭</span><div class="title">بدون كلام</div>' +
         '<div class="desc">واحد بيمثل وفريقه بيخمن</div></div>' +
         '<div class="mode-card ' + (s.mode === 'twenty' ? 'on' : '') + '" data-action="mode" data-mode="twenty">' +
+        '<button class="mode-help" data-action="rules" data-mode="twenty" title="إرشادات الوضع">؟</button>' +
         '<span class="emoji">🤔</span><div class="title">آه ولا لأ</div>' +
         '<div class="desc">واحد شايف والباقي بيسألوا</div></div>' +
         '<div class="mode-card ' + (s.mode === 'scramble' ? 'on' : '') + '" data-action="mode" data-mode="scramble">' +
+        '<button class="mode-help" data-action="rules" data-mode="scramble" title="إرشادات الوضع">؟</button>' +
         '<span class="emoji">🔀</span><div class="title">معكوسة</div>' +
         '<div class="desc">رتّبوا الحروف المبعوترة</div></div>' +
         '<div class="mode-card ' + (s.mode === 'trivia' ? 'on' : '') + '" data-action="mode" data-mode="trivia">' +
+        '<button class="mode-help" data-action="rules" data-mode="trivia" title="إرشادات الوضع">؟</button>' +
         '<span class="emoji">🧠</span><div class="title">أسئلة</div>' +
         '<div class="desc">رياضة، معلومات، فن وأكتر</div></div>' +
         '</div>';
@@ -555,6 +667,8 @@
       '<button class="btn btn-ghost btn-sm" data-action="copy">📋 نسخ</button>' +
       '<a class="btn btn-ghost btn-sm" href="' + shareHref + '" target="_blank" rel="noopener">💬 واتساب</a>' +
       '</div></div>' +
+
+      '<button class="btn btn-ghost btn-block" data-action="rules" data-mode="' + esc(s.mode) + '">📖 إرشادات — إزاي نلعب «' + esc(modeLabel(s.mode)) + '»؟</button>' +
 
       '<div class="card">' +
       '<div class="row between" style="margin-bottom:10px">' +
@@ -955,22 +1069,31 @@
     var state = store.state;
     var keepFocus =
       document.activeElement && document.activeElement.id === 'scrambleInput';
+    var rulesHtml = store.rules ? renderRules(store.rules) : '';
 
     if (!state) {
-      app.innerHTML = renderHome();
+      app.innerHTML = renderHome() + rulesHtml;
       updateBanner();
       return;
     }
 
-    if (state.phase === 'lobby') app.innerHTML = renderLobby(state);
+    var pageHtml;
+    if (state.phase === 'lobby') pageHtml = renderLobby(state);
     else if (state.phase === 'charades')
-      app.innerHTML =
+      pageHtml =
         state.charades && state.charades.kind === 'scramble'
           ? renderScramble(state)
           : renderCharades(state);
-    else if (state.phase === 'trivia') app.innerHTML = renderTrivia(state);
-    else if (state.phase === 'results') app.innerHTML = renderResults(state);
-    else app.innerHTML = renderLobby(state);
+    else if (state.phase === 'trivia') pageHtml = renderTrivia(state);
+    else if (state.phase === 'results') pageHtml = renderResults(state);
+    else pageHtml = renderLobby(state);
+
+    var fab = store.rules
+      ? ''
+      : '<button class="help-fab" data-action="rules" data-mode="' +
+        esc(state.settings.mode) +
+        '" title="إرشادات اللعب" aria-label="إرشادات اللعب">؟</button>';
+    app.innerHTML = pageHtml + rulesHtml + fab;
 
     if (keepFocus) {
       var input = document.getElementById('scrambleInput');
@@ -1140,6 +1263,27 @@
         break;
       }
 
+      case 'rules': {
+        var wantedMode = el.getAttribute('data-mode') || (state ? state.settings.mode : 'charades');
+        store.rules = wantedMode;
+        render();
+        break;
+      }
+
+      case 'rules-tab': {
+        store.rules = el.getAttribute('data-mode') || 'charades';
+        render();
+        break;
+      }
+
+      case 'rules-close': {
+        // لو الدوس على الخلفية نفسها (مش على الكارت) نقفل
+        if (el.classList.contains('modal-backdrop') && event.target !== el) break;
+        store.rules = null;
+        render();
+        break;
+      }
+
       case 'start':
         send({ type: 'game:start' });
         break;
@@ -1279,6 +1423,16 @@
     lastPong = 0;
     connect();
   });
+
+  // أول زيارة: نفتح الإرشادات تلقائيًا مرة واحدة
+  try {
+    if (!localStorage.getItem('omda.seenRules')) {
+      store.rules = 'charades';
+      localStorage.setItem('omda.seenRules', '1');
+    }
+  } catch (err) {
+    /* ignore */
+  }
 
   // ابدأ
   render();

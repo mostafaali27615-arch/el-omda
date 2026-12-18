@@ -27,6 +27,19 @@ async function main() {
   const names = ['أحمد', 'منى', 'كريم', 'سارة'];
 
   try {
+    // أول زيارة بتفتح الإرشادات تلقائيًا — نصوّرها وبعدين نقفلها
+    console.log('\n٠) إرشادات اللعب');
+    await host.waitForSelector('.modal-sheet', 'نافذة الإرشادات');
+    await sleep(300);
+    await host.shot('21-rules');
+    await host.eval("document.querySelector('.modal-tab[data-mode=\"twenty\"]').click()");
+    await sleep(250);
+    await host.shot('22-rules-twenty');
+    for (const page of session.pages) {
+      await page.eval("(function(){var b=document.querySelector('.modal-close'); if(b) b.click();})()");
+    }
+    await sleep(300);
+
     console.log('\n١) الشاشة الرئيسية');
     await sleep(400);
     await host.shot('01-home');

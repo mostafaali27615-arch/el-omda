@@ -425,7 +425,9 @@ window.OmdaCall = (function () {
       ignoreOffer: false,
       createdAt: Date.now(),
       lastRenegotiateAt: 0,
-      polite: String(myId) > String(id)
+      polite: String(myId) > String(id),
+      // جانب واحد بس هو اللي يبدأ التفاوض (اتجاه ثابت عشان الاتنين ما يتخانقوش)
+      initiator: String(myId) > String(id)
     };
 
     if (localStream) {
@@ -435,6 +437,7 @@ window.OmdaCall = (function () {
     }
 
     pc.onnegotiationneeded = function () {
+      if (!entry.initiator) return;
       entry.makingOffer = true;
       pc.setLocalDescription()
         .then(function () {

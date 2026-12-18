@@ -47,6 +47,14 @@ async function main() {
   const [a, b, c] = session.pages;
 
   try {
+    // قفل نافذة الإرشادات اللي بتفتح أول زيارة
+    for (const page of session.pages) {
+      await page.eval(
+        "(function(){var b=document.querySelector('.modal-close'); if(b) b.click();})()"
+      );
+    }
+    await sleep(300);
+
     console.log('\n١) غرفة بثلاث لاعبين');
     await a.eval(`
       (function(){
@@ -160,7 +168,10 @@ async function main() {
     console.log('\n٦) كتم المايك');
     await b.eval("document.querySelector('[data-call=\"mic\"]').click()");
     await waitFor(
-      () => a.eval("document.querySelectorAll('.tile-mute')[1] && document.querySelectorAll('.tile-mute')[1].textContent === '🔇'"),
+      () =>
+        a.eval(
+          "Array.from(document.querySelectorAll('.tile')).some(function(t){return t.querySelector('.tile-name').textContent === 'منى' && t.querySelector('.tile-mute').textContent === '🔇';})"
+        ),
       'ظهور علامة الكتم عند أحمد',
       8000
     );
