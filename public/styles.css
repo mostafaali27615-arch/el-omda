@@ -1344,6 +1344,31 @@ body.theater-open {
   line-height: 1.7;
 }
 
+.rules-top {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+}
+
+.rules-top p {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.75;
+  color: #cfd9ea;
+}
+
+.rules-top p:last-child {
+  margin-bottom: 0;
+}
+
+.scramble-skip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 10px 14px;
+}
+
 .help-fab {
   position: fixed;
   left: 14px;

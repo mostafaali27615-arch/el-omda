@@ -191,6 +191,41 @@ async function main() {
 
     const actingTiles = await a.eval("document.querySelectorAll('.dock .tile.acting').length");
     ok(actingTiles === 1, 'كاميرا اللي بيمثل عليها علامة 🎭');
+
+    // الكتم التلقائي في «بدون كلام»
+    const callInfo = [];
+    for (const [label, page] of [
+      ['أحمد', a],
+      ['منى', b],
+      ['كريم', c]
+    ]) {
+      const dbg = await page.eval('window.OmdaCall.debug()');
+      const team = await page.eval('document.body.dataset.team');
+      const isActor = await page.eval("!!document.querySelector('.word-card')");
+      const audioTrack = (dbg.local || []).find((t) => t.kind === 'audio');
+      callInfo.push({
+        label,
+        team,
+        isActor,
+        autoMuted: dbg.autoMuted,
+        audio: audioTrack ? audioTrack.enabled : null
+      });
+    }
+    const actorInfo = callInfo.find((i) => i.isActor);
+    const mate = callInfo.find((i) => i !== actorInfo && i.team === actorInfo.team);
+    const rival = callInfo.find((i) => i.team !== actorInfo.team);
+    ok(!!actorInfo, 'فيه لاعب واحد بيمثل');
+    ok(actorInfo.autoMuted === true, 'صوت اللي بيمثل اتكتم تلقائيًا');
+    ok(mate && mate.autoMuted === false, 'فريق اللي بيمثل صوته شغال (بيخمنوا)');
+    ok(rival && rival.autoMuted === true, 'الفريق التاني صوته اتكتم تلقائيًا');
+    ok(
+      actorInfo.audio === false && mate.audio === true && rival.audio === false,
+      'تراكات الصوت الفعلية متظبطة (الممثل والتاني مقفولين، والفريق مفتوح)'
+    );
+    ok(
+      await a.eval("document.querySelector('.dock .tile[data-id] video') !== null"),
+      'الكاميرات فضلت شغالة رغم كتم الصوت'
+    );
     await a.shot('12-call-charades');
 
     console.log('\n٨) وضع التكبير');

@@ -241,6 +241,7 @@ async function main() {
     Array.isArray(host.state.charadeCategoryMeta) && host.state.charadeCategoryMeta.length >= 6,
     'قايمة الفئات المتاحة وصلت للواجهة'
   );
+  ok(host.state.settings.autoMute === true, 'الكتم التلقائي للصوت مفعّل افتراضيًا في بدون كلام');
 
   host.send({ type: 'game:start' });
   await host.waitState((s) => s.phase === 'charades', 'بداية بدون كلام');

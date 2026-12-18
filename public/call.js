@@ -29,6 +29,8 @@ window.OmdaCall = (function () {
   var built = false;
   var refs = {};
   var pendingSignals = [];
+  var autoMuted = false;
+  var lastReportedAudio = true;
 
   // ---------------------------------------------------------------- أدوات
 
@@ -216,7 +218,9 @@ window.OmdaCall = (function () {
       var who = isLocal ? 'أنت' : player ? player.name : '';
       if (nameEl && nameEl.textContent !== who) nameEl.textContent = who;
 
-      var m = isLocal ? media : (player && player.media) || { audio: true, video: true };
+      var m = isLocal
+        ? { audio: media.audio && !autoMuted, video: media.video }
+        : (player && player.media) || { audio: true, video: true };
       if (muteEl) muteEl.textContent = m.audio ? '' : '🔇';
       if (m.video === false) el.classList.add('cam-off');
       else el.classList.remove('cam-off');
@@ -254,7 +258,10 @@ window.OmdaCall = (function () {
     document.body.classList.toggle('theater-open', theater && inCall);
 
     if (refs.sub) {
-      if (inCallCount > 6) {
+      if (inCall && autoMuted) {
+        refs.sub.textContent = '🔇 صوتك مكتوم تلقائيًا في الدور ده';
+        refs.sub.classList.add('warn');
+      } else if (inCallCount > 6) {
         refs.sub.textContent = '⚠️ ' + inCallCount + ' في المكالمة — لو بطيء اقفلوا الكاميرا';
         refs.sub.classList.add('warn');
       } else {
@@ -266,7 +273,7 @@ window.OmdaCall = (function () {
           : '';
       }
     }
-    if (refs.mic) refs.mic.classList.toggle('off', !media.audio);
+    if (refs.mic) refs.mic.classList.toggle('off', !(media.audio && !autoMuted));
     if (refs.cam) refs.cam.classList.toggle('off', !media.video);
     if (refs.hint) {
       refs.hint.textContent = window.isSecureContext
@@ -376,30 +383,55 @@ window.OmdaCall = (function () {
     }
     inCall = false;
     theater = false;
+    autoMuted = false;
     media = { audio: true, video: true };
     if (refs.tiles) refs.tiles.innerHTML = '';
     render();
   }
 
+  // كتم الصوت تلقائيًا في «بدون كلام»:
+  // اللي بيمثل مكتوم، الفريق التاني مكتوم، وصوت فريق اللي بيمثل مفتوح (اللي بيخمنوا).
+  function computeAutoMute(st) {
+    if (!st || st.phase !== 'charades' || !st.charades) return false;
+    if (st.charades.kind !== 'charades') return false;
+    if (st.settings && st.settings.autoMute === false) return false;
+    if (st.you.team !== st.charades.team) return true;
+    if (st.charades.actorId && st.you.id === st.charades.actorId) return true;
+    return false;
+  }
+
+  function applyLocalTracks() {
+    if (!localStream) return;
+    var audioOn = media.audio && !autoMuted;
+    localStream.getAudioTracks().forEach(function (track) {
+      track.enabled = audioOn;
+    });
+    localStream.getVideoTracks().forEach(function (track) {
+      track.enabled = media.video;
+    });
+  }
+
+  function reportMedia() {
+    if (!inCall) return;
+    var effectiveAudio = media.audio && !autoMuted;
+    lastReportedAudio = effectiveAudio;
+    sendFn({ type: 'call:state', audio: effectiveAudio, video: media.video });
+  }
+
   function setAudio(on) {
     media.audio = !!on;
-    if (localStream) {
-      localStream.getAudioTracks().forEach(function (track) {
-        track.enabled = media.audio;
-      });
+    if (media.audio && autoMuted) {
+      toastFn('صوتك مكتوم تلقائيًا في الدور ده — هيفتح لما يجي دور فريقكم');
     }
-    sendFn({ type: 'call:state', audio: media.audio, video: media.video });
+    applyLocalTracks();
+    reportMedia();
     render();
   }
 
   function setVideo(on) {
     media.video = !!on;
-    if (localStream) {
-      localStream.getVideoTracks().forEach(function (track) {
-        track.enabled = media.video;
-      });
-    }
-    sendFn({ type: 'call:state', audio: media.audio, video: media.video });
+    applyLocalTracks();
+    reportMedia();
     render();
   }
 
@@ -625,6 +657,10 @@ window.OmdaCall = (function () {
       syncPeers();
       flushSignals();
     }
+    var prevAuto = autoMuted;
+    autoMuted = computeAutoMute(state);
+    if (inCall && localStream) applyLocalTracks();
+    if (inCall && prevAuto !== autoMuted) reportMedia();
     render();
   }
 
@@ -666,6 +702,7 @@ window.OmdaCall = (function () {
   function debug() {
     return {
       inCall: inCall,
+      autoMuted: autoMuted,
       local: localStream
         ? localStream.getTracks().map(function (t) {
             return { kind: t.kind, enabled: t.enabled, state: t.readyState };

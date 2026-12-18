@@ -149,13 +149,15 @@
       '<h4>إزاي تلعب</h4>' +
       '<ul>' +
       '<li>الأدوار بالتبادل بين الفريق الأحمر والأزرق.</li>' +
+      '<li>مش عارف في أنهي فريق؟ في اللوبي <strong>دوس على اسمك</strong> وهتتنقل للفريق التاني.</li>' +
       '<li>في دوركم لاعب واحد بس بيشوف الكلمة، والباقي مش شايفين حاجة.</li>' +
       '<li>مثّل الكلمة بإيديك ووشك وجسمك — ممنوع الكلام والكتابة والإشارة للحروف.</li>' +
       '<li>لما حد يخمن صح، اللي بيمثل يدوس <strong>✅ خمّنوها</strong> → نقطة + كلمة جديدة فورًا.</li>' +
       '<li>٣ تخطي في الدور.</li>' +
+      '<li><strong>الصوت تلقائيًا:</strong> صوت اللي بيمثل والفريق التاني بيتكتم لوحدهم، وصوت فريق اللي بيمثل بس هو اللي شغال — والكاميرات كلها تفضل شغالة. (تقدر تقفلها من إعدادات الغرفة).</li>' +
       '</ul>' +
       '<h4>الإعدادات</h4>' +
-      '<p>مدة الدور (٣٠–١٢٠ ث) • عداد سريع لكل كلمة (اختياري) • عدد الأدوار لكل فريق • <strong>اختيار الفئات</strong>: فيلم عربي/أجنبي، مسلسل عربي/أجنبي، مسرحية عربية/أجنبية، شخصية.</p>' +
+      '<p>مدة الدور (٣٠–١٢٠ ث) • عداد سريع لكل كلمة (اختياري) • عدد الأدوار لكل فريق • <strong>اختيار الفئات</strong> (تقدر تختار فئة أو أكتر، لحد الكل): فيلم عربي/أجنبي، مسلسل عربي/أجنبي، مسرحية عربية/أجنبية، شخصية.</p>' +
       '<div class="rules-tip">💡 الكاميرا هي الشاشة: اللي بيمثل لازم كاميرته مفتوحة، والباقي يقدر يقفلوا كاميراتهم ويخمنوا بالصوت.</div>'
     );
   }
@@ -181,6 +183,11 @@
       '<div class="modal-sheet" role="dialog" aria-modal="true" aria-label="إرشادات اللعب">' +
       '<div class="modal-head"><strong>📖 إرشادات اللعب</strong>' +
       '<button class="modal-close" data-action="rules-close" aria-label="قفل">✕</button></div>' +
+      '<div class="rules-top">' +
+      '<p><strong>👥 الفرق:</strong> اللعبة بتوزعكم تلقائيًا على فريقين. عايز تبدّل فريقك؟ <strong>دوس على اسمك</strong> في اللوبي وهتتنقل للفريق التاني.</p>' +
+      '<p><strong>🎥 المكالمة:</strong> من أول اللوبي دوس «ادخل المكالمة» — الصوت والصورة جوه اللعبة.</p>' +
+      '<p><strong>🎯 الفئات:</strong> صاحب الغرفة يختار الفئات اللي تتلعّب — فئة واحدة أو أكتر (لحد الكل).</p>' +
+      '</div>' +
       '<div class="modal-tabs">' + tabs + '</div>' +
       '<div class="rules-body">' + rulesContent(active) + '</div>' +
       '</div></div>'
@@ -480,11 +487,16 @@
       '<div class="cat-picker">' +
       '<div class="setting-row" style="margin-top:14px">' +
       '<span class="label">' + title + '</span>' +
+      '<div class="row" style="gap:8px">' +
       '<span class="small muted">' +
       (selected ? selected.length : list.length) +
       ' من ' +
       list.length +
-      '</span></div>' +
+      '</span>' +
+      '<button class="btn btn-ghost btn-sm" data-action="cat-all" data-key="' +
+      settingsKey +
+      '">الكل</button>' +
+      '</div></div>' +
       '<div class="cat-grid">' +
       list
         .map(function (c) {
@@ -504,7 +516,9 @@
           );
         })
         .join('') +
-      '</div></div>'
+      '</div>' +
+      '<div class="small muted" style="margin-top:8px">دوس على أي فئة عشان تقفلها/تفتحها — تقدر تختار أكتر من فئة.</div>' +
+      '</div>'
     );
   }
 
@@ -582,7 +596,18 @@
               s.cardSeconds
             ) +
             seg('أدوار لكل فريق', 'turnsPerTeam', [1, 2, 3, 4], s.turnsPerTeam, '') +
-            scrambleOpts;
+            scrambleOpts +
+            (s.mode === 'charades'
+              ? segOpts(
+                  'كتم صوت تلقائي',
+                  'autoMute',
+                  [
+                    ['on', 'شغال'],
+                    ['off', 'مقفول']
+                  ],
+                  s.autoMute === false ? 'off' : 'on'
+                )
+              : '');
 
       var categoryOpts = '';
       if (s.mode === 'charades') {
@@ -870,15 +895,18 @@
         cardTimerRow(c) +
         (c.answerMode === 'say'
           ? '<div class="small muted center">قولوا الإجابة بصوت عالي 🗣️ — وأول ما حد فيكم يقولها صح، اضغطوا هنا</div>' +
-            '<button class="btn btn-green btn-block" data-action="correct">✅ قالوها صح</button>'
+            '<button class="btn btn-green btn-block" data-action="correct">✅ قالوها صح</button>' +
+            '<button class="btn btn-ghost btn-block" data-action="skip" ' +
+            (c.skipsLeft > 0 ? '' : 'disabled') +
+            '>🙈 كشف الإجابة / تخطي (' + c.skipsLeft + ')</button>'
           : '<div class="row" style="gap:8px">' +
             '<input id="scrambleInput" class="field" placeholder="اكتب الكلمة…" autocomplete="off" ' +
             'autocorrect="off" spellcheck="false" value="' + esc(solved.draft) + '" />' +
-            '<button class="btn btn-primary" data-action="scramble-submit">جرب</button>' +
-            '</div>') +
-        '<button class="btn btn-ghost btn-block" data-action="skip" ' +
-        (c.skipsLeft > 0 ? '' : 'disabled') +
-        '>🙈 كشف الإجابة / تخطي (' + c.skipsLeft + ')</button>';
+            '<button class="btn btn-ghost scramble-skip" data-action="skip" ' +
+            (c.skipsLeft > 0 ? '' : 'disabled') +
+            '>⏭️ تخطي (' + c.skipsLeft + ')</button>' +
+            '</div>' +
+            '<button class="btn btn-green btn-block" data-action="scramble-submit">✅ جرب</button>');
     } else {
       body =
         '<div class="blind-card">' +
@@ -1073,6 +1101,8 @@
 
     if (!state) {
       app.innerHTML = renderHome() + rulesHtml;
+      delete document.body.dataset.team;
+      delete document.body.dataset.phase;
       updateBanner();
       return;
     }
@@ -1094,6 +1124,8 @@
         esc(state.settings.mode) +
         '" title="إرشادات اللعب" aria-label="إرشادات اللعب">؟</button>';
     app.innerHTML = pageHtml + rulesHtml + fab;
+    document.body.dataset.team = state.you.team;
+    document.body.dataset.phase = state.phase;
 
     if (keepFocus) {
       var input = document.getElementById('scrambleInput');
@@ -1260,6 +1292,18 @@
         var catPatch = {};
         catPatch[keyCat] = current;
         send({ type: 'settings:update', settings: catPatch });
+        break;
+      }
+
+      case 'cat-all': {
+        if (!state) return;
+        var keyAll = el.getAttribute('data-key');
+        var metaAll = keyAll === 'twentyCategories' ? state.twentyCategoryMeta : state.charadeCategoryMeta;
+        var allPatch = {};
+        allPatch[keyAll] = (metaAll || []).map(function (c) {
+          return c.key;
+        });
+        send({ type: 'settings:update', settings: allPatch });
         break;
       }
 
